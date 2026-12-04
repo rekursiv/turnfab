@@ -9,9 +9,11 @@ import javafx.fxml.FXML;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -27,6 +29,12 @@ public class SessionController {
 	@FXML private TableColumn<SessionData, Integer> tbcTurns;
 	@FXML private TableColumn<SessionData, Integer> tbcTokens;
 	@FXML private TableColumn<SessionData, String> tbcUserPrompt;
+
+	@FXML private TextArea txaSystemPrompt;
+	@FXML private TextArea txaUserPrompt;
+
+	@FXML private TextField txfMcpServers;
+	@FXML private TextField txfToolContext;
 
 	private final ConfigManager<SetupConfig> setupCfgMgr = ConfigManager.yaml(SetupConfig.class, null);
 	private SessionData selectedSession;
@@ -70,6 +78,14 @@ public class SessionController {
 
 	private void onSelect(SessionData sessionData) {
 		selectedSession = sessionData;
+		txaSystemPrompt.setText(sessionData.getSetupConfig().systemPrompt);
+		txaUserPrompt.setText(sessionData.getSetupConfig().userPrompt);
+		txfMcpServers.setText(list2csv(sessionData.getSetupConfig().mcpServers));
+		txfToolContext.setText(list2csv(sessionData.getSetupConfig().toolContext));
+	}
+
+	private String list2csv(List<String> list) {
+		return String.join(", ", list.stream().map(String::trim).toArray(String[]::new));
 	}
 
 	private void walkSessions() {

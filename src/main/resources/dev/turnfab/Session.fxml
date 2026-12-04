@@ -4,11 +4,11 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<AnchorPane prefHeight="400.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.turnfab.SessionController">
+<AnchorPane prefHeight="579.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.turnfab.SessionController">
    <children>
       <VBox layoutX="420.0" layoutY="37.0" prefHeight="400.0" prefWidth="600.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
          <children>
-            <TableView fx:id="tbvSessions" prefHeight="200.0" prefWidth="200.0">
+            <TableView fx:id="tbvSessions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
               <columns>
                 <TableColumn fx:id="tbcSessionName" maxWidth="250.0" minWidth="150.0" prefWidth="200.0" text="Name" />
                 <TableColumn fx:id="tbcTurns" maxWidth="50.0" minWidth="50.0" prefWidth="50.0" text="Turns" />
@@ -16,7 +16,7 @@
                   <TableColumn fx:id="tbcUserPrompt" minWidth="300.0" prefWidth="500.0" text="Opening User Prompt" />
               </columns>
             </TableView>
-            <HBox prefHeight="100.0" prefWidth="200.0">
+            <HBox>
                <children>
                   <Button mnemonicParsing="false" onAction="#onHistory" text="View History">
                      <HBox.margin>
@@ -35,6 +35,52 @@
                   </Button>
                </children>
             </HBox>
+            <TitledPane animated="false" collapsible="false" text="System Prompt">
+               <content>
+                  <StackPane>
+                     <children>
+                        <TextArea fx:id="txaSystemPrompt" editable="false" prefRowCount="5" wrapText="true" />
+                     </children>
+                  </StackPane>
+               </content>
+            </TitledPane>
+            <HBox>
+               <children>
+                  <Label prefWidth="80.0" text="MCP Servers:">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                  </Label>
+                  <TextField fx:id="txfMcpServers" HBox.hgrow="ALWAYS">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </TextField>
+               </children>
+            </HBox>
+            <HBox>
+               <children>
+                  <Label prefWidth="80.0" text="Tool Context:">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                  </Label>
+                  <TextField fx:id="txfToolContext" HBox.hgrow="ALWAYS">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </TextField>
+               </children>
+            </HBox>
+            <TitledPane animated="false" collapsible="false" text="Opening User Prompt">
+               <content>
+                  <StackPane>
+                     <children>
+                        <TextArea fx:id="txaUserPrompt" editable="false" wrapText="true" />
+                     </children>
+                  </StackPane>
+               </content>
+            </TitledPane>
          </children>
       </VBox>
    </children>
