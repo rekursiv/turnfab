@@ -25,12 +25,22 @@
                   </Button>
                   <Button mnemonicParsing="false" onAction="#onSetup" text="Apply Setup">
                      <HBox.margin>
-                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+                        <Insets bottom="4.0" left="20.0" right="4.0" top="4.0" />
                      </HBox.margin>
                   </Button>
                   <Button mnemonicParsing="false" onAction="#onContinue" text="Continue Chat">
                      <HBox.margin>
-                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+                        <Insets bottom="4.0" left="20.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </Button>
+                  <Button mnemonicParsing="false" onAction="#onBrowseFiles" text="Browse Files">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="80.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </Button>
+                  <Button mnemonicParsing="false" onAction="#onUpdate" text="Update Table">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="20.0" right="4.0" top="4.0" />
                      </HBox.margin>
                   </Button>
                </children>

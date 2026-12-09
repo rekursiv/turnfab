@@ -11,7 +11,9 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 
+import java.awt.*;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.logging.Logger;
@@ -76,6 +78,24 @@ public class SessionController {
 		}
 	}
 
+	@FXML
+	public void onBrowseFiles() {
+		if (selectedSession != null) {
+            try {
+                Desktop.getDesktop().open(Path.of(sysCfg.sessionPath+selectedSession.getName()).toFile());
+            } catch (IOException e) {
+                log.warning("Error browsing files: "+e.getMessage());
+            }
+        }
+	}
+
+	@FXML
+	public void onUpdate() {
+		tbvSessions.getItems().clear();
+		walkSessions();
+	}
+
+
 	private void onSelect(SessionData sessionData) {
 		selectedSession = sessionData;
 		txaSystemPrompt.setText(sessionData.getSetupConfig().systemPrompt);
@@ -98,7 +118,7 @@ public class SessionController {
                 try {
                     setupConfig = setupCfgMgr.loadFromFile(sysCfg.sessionPath+sessionName+"/setup.yaml");
                 } catch (Exception e) {
-                    throw new RuntimeException(e);
+                    log.warning("Error loading session config: "+e.getMessage());
                 }
 				if (setupConfig != null) tbvSessions.getItems().add(new SessionData(setupConfig, sessionName));
 			}
