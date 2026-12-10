@@ -33,10 +33,10 @@ import dev.langchain4j.service.tool.ToolProviderResult;
  * per-server filter lambdas. Clients added raw through {@link #addMcpClient(McpClient)} have
  * no config and expose all of their tools.
  *
- * <p>The transport is chosen per server by the address fields of {@link ServerConfig}: a
- * non-blank {@code command} starts the server as a stdio subprocess, everything else connects to
- * {@code url} over Streamable HTTP. Address fields of a config that never existed before
- * (url-only files) therefore keep working, and closing a stdio client terminates its subprocess.
+ * <p>How a server is reached lives in {@link ServerConfig.Transport}: a non-blank {@code command}
+ * starts it as a stdio subprocess, everything else connects to {@code url} over Streamable HTTP.
+ * Address fields of a config that never existed before (url-only files) therefore keep working,
+ * and closing a stdio client terminates its subprocess.
  *
  * <p>The provider is {@link #isDynamic() dynamic}: tools are re-evaluated before every LLM call,
  * so servers added or removed between turns show up immediately on the next round, without
@@ -78,92 +78,111 @@ public class DynamicMcpToolProvider extends McpToolProvider {
     private static final Logger log = Logger.getLogger(DynamicMcpToolProvider.class.getName());
 
     /**
-     * Everything needed to connect to one MCP server and expose it to the model, typically
-     * loaded from a config file. Null {@code headers}/{@code protocolVersion}/tool lists are
-     * normalized to empty/default.
+     * Everything needed to connect to one MCP server and expose it to the model, typically loaded
+     * from a config file: where the server is, which protocol it speaks, and which of its tools the
+     * model may see. A null {@code protocolVersion}/tool list is normalized to the default or to
+     * empty.
      *
-     * <p>The transport: a non-blank {@code command} means stdio, with {@code command} and
-     * {@code args} forming the subprocess command line; otherwise Streamable HTTP connects to
-     * {@code url}. A config that gives neither has nothing to connect to and is rejected. When
-     * both are set, stdio wins. {@code environment} and {@code workingDirectory} belong to the
-     * subprocess and are ignored by the HTTP transport.
-     *
-     * <p>Tool policy: anything in {@code excludeTools} is hidden; if {@code includeTools} is
-     * non-empty, only those tools are offered. An exclude hit always loses, so the lists may
-     * overlap as "everything except ...".
+     * <p>The address itself is a {@link Transport}, so that the options of one transport kind can
+     * only be assembled together. Tool policy: anything in {@code excludeTools} is hidden; if
+     * {@code includeTools} is non-empty, only those tools are offered. An exclude hit always loses,
+     * so the lists may overlap as "everything except ...".
      */
-    public record ServerConfig(String key, String url, String command, List<String> args,
-                               Map<String, String> environment, String workingDirectory,
-                               Map<String, String> headers, String protocolVersion,
-                               Set<String> excludeTools, Set<String> includeTools, boolean debugTransport) {
+    public record ServerConfig(String key, Transport transport, String protocolVersion,
+                               Set<String> excludeTools, Set<String> includeTools) {
 
-        /** Servers without a tool policy, full protocol defaults. */
-        public ServerConfig(String key, String url, Map<String, String> headers, String protocolVersion) {
-            this(key, url, null, List.of(), Map.of(), null, headers, protocolVersion, Set.of(), Set.of(), false);
+        /** A server with no tool policy and the protocol defaults. */
+        public ServerConfig(String key, Transport transport) {
+            this(key, transport, null, Set.of(), Set.of());
         }
 
         public ServerConfig {
             if (key == null || key.isBlank()) throw new IllegalArgumentException("server key is required");
-            if (command == null) command = "";
-            if (workingDirectory == null) workingDirectory = "";
-            if (command.isBlank() && (url == null || url.isBlank())) {
-                throw new IllegalArgumentException(
-                        "MCP server '" + key + "' needs a 'command' (stdio) or a 'url' (Streamable HTTP)");
-            }
-            args = (args == null) ? List.of() : List.copyOf(args);
-            environment = withNoNullValues(environment, "environment", key);
-            headers = withNoNullValues(headers, "headers", key);
+            Objects.requireNonNull(transport, "transport");
             protocolVersion = (protocolVersion == null) ? DEFAULT_PROTOCOL_VERSION : protocolVersion;
             excludeTools = (excludeTools == null) ? Set.of() : Set.copyOf(excludeTools);
             includeTools = (includeTools == null) ? Set.of() : Set.copyOf(includeTools);
         }
 
-        /**
-         * Copies one of the maps a config carries. Hand-edited YAML leaves a null value wherever an
-         * entry was written with a key but no value, and {@link Map#copyOf(Map)} would refuse that
-         * later on with a message that says nothing about which server is wrong.
-         */
-        private static Map<String, String> withNoNullValues(Map<String, String> map, String field, String key) {
-            if (map == null) return Map.of();
-            for (Map.Entry<String, String> entry : map.entrySet()) {
-                if (entry.getValue() == null) {
-                    throw new IllegalArgumentException("MCP server '" + key + "' has a key '" + entry.getKey()
-                            + "' without a value in " + field);
-                }
-            }
-            return Map.copyOf(map);
-        }
-
         /** Convenience for the common "Authorization: Bearer ..." header. */
         public static ServerConfig withBearerAuth(String key, String url, String apiKey) {
-            return new ServerConfig(key, url, null, List.of(), Map.of(), null,
-                    Map.of("Authorization", "Bearer " + apiKey), null, Set.of(), Set.of(), false);
-        }
-
-        /** True when this server is addressed by a command line instead of a url. */
-        public boolean isStdio() {
-            return !command.isBlank();
+            return new ServerConfig(key, Transport.http(url, Map.of("Authorization", "Bearer " + apiKey), false),
+                    null, Set.of(), Set.of());
         }
 
         /**
-         * The command line of a stdio server: the executable followed by its arguments. Empty for
-         * a server that is addressed by url, where {@link StdioMcpTransport} would reject it.
+         * How to reach one MCP server: over Streamable HTTP to a url, or as a stdio subprocess that
+         * this application starts. A config file addresses a server either way, and a non-blank
+         * {@code command} means stdio even when a {@code url} is there too, because starting a
+         * subprocess is the more specific thing a config can ask for. A config that spells out
+         * neither has nothing to connect to.
+         *
+         * <p>{@code headers} reach the HTTP request; {@code environment} and
+         * {@code workingDirectory} the subprocess. Each kind takes its own options through
+         * {@link #http(String, Map, boolean)} and {@link #stdio(String, List, Map, String, boolean)},
+         * so an address cannot end up sending an HTTP header where the subprocess was meant to get
+         * a variable. The bare constructor takes both kinds at once and is meant for the factories
+         * and for tests that need a specific combination.
          */
-        public List<String> stdioCommand() {
-            if (!isStdio()) return List.of();
-            List<String> commandLine = new ArrayList<>(args.size() + 1);
-            commandLine.add(command);
-            commandLine.addAll(args);
-            return List.copyOf(commandLine);
-        }
+        public record Transport(String url, String command, List<String> args, Map<String, String> headers,
+                                String workingDirectory, Map<String, String> environment,
+                                boolean debugTransport) {
 
-        /**
-         * The directory the stdio subprocess runs in, or {@code null} to let it inherit the
-         * directory of this process. A blank {@code workingDirectory} means unset: passing
-         * {@code Path.of("")} to the subprocess would make it a path that exists.
-         */
-        public Path stdioWorkingDirectory() {
-            return workingDirectory.isBlank() ? null : Path.of(workingDirectory);
+            public Transport {
+                // The three address strings are normalized, not kept nullable: the code that builds
+                // a transport reads each of them, whichever kind it ends up with.
+                url = (url == null) ? "" : url;
+                command = (command == null) ? "" : command;
+                workingDirectory = (workingDirectory == null) ? "" : workingDirectory;
+                if (command.isBlank() && url.isBlank()) {
+                    throw new IllegalArgumentException(
+                            "An MCP server needs a 'command' (stdio) or a 'url' (Streamable HTTP)");
+                }
+                args = (args == null) ? List.of() : List.copyOf(args);
+                headers = (headers == null) ? Map.of() : Map.copyOf(headers);
+                environment = (environment == null) ? Map.of() : Map.copyOf(environment);
+            }
+
+            /** A server that is reachable over Streamable HTTP. */
+            public static Transport http(String url, Map<String, String> headers, boolean debugTransport) {
+                return new Transport(url, null, List.of(), headers, null, Map.of(), debugTransport);
+            }
+
+            /**
+             * A server this application starts as a subprocess: the executable and its arguments,
+             * the variables it needs and the directory it runs in. A blank
+             * {@code workingDirectory} lets the subprocess inherit this process's own.
+             */
+            public static Transport stdio(String command, List<String> args, Map<String, String> environment,
+                                          String workingDirectory, boolean debugTransport) {
+                return new Transport(null, command, args, Map.of(), workingDirectory, environment, debugTransport);
+            }
+
+            /** True when this address is a command line rather than a url. */
+            public boolean isStdio() {
+                return !command.isBlank();
+            }
+
+            /**
+             * The command line of a stdio server: the executable followed by its arguments. Empty
+             * for a server that is addressed by url, where {@link StdioMcpTransport} would reject it.
+             */
+            public List<String> stdioCommand() {
+                if (!isStdio()) return List.of();
+                List<String> commandLine = new ArrayList<>(args.size() + 1);
+                commandLine.add(command);
+                commandLine.addAll(args);
+                return List.copyOf(commandLine);
+            }
+
+            /**
+             * The directory the stdio subprocess runs in, or {@code null} to let it inherit the
+             * directory of this process. A blank {@code workingDirectory} means unset: passing
+             * {@code Path.of("")} to the subprocess would make it a path that exists.
+             */
+            public Path stdioWorkingDirectory() {
+                return workingDirectory.isBlank() ? null : Path.of(workingDirectory);
+            }
         }
     }
 
@@ -233,31 +252,32 @@ public class DynamicMcpToolProvider extends McpToolProvider {
      * equivalent on a subprocess, so they are reported rather than silently dropped.
      */
     private static McpTransport createTransport(ServerConfig config) {
-        if (config.isStdio()) {
-            if (!config.url().isBlank()) {
+        ServerConfig.Transport address = config.transport();
+        if (address.isStdio()) {
+            if (!address.url().isBlank()) {
                 log.warning("MCP server '" + config.key()
                         + "' sets both command and url; starting the subprocess it was given.");
             }
-            if (!config.headers().isEmpty()) {
+            if (!address.headers().isEmpty()) {
                 log.warning("MCP server '" + config.key()
                         + "' sets headers, which the stdio transport cannot pass to a subprocess.");
             }
             return StdioMcpTransport.builder()
-                    .command(config.stdioCommand())
-                    .environment(config.environment())
-                    .workingDirectory(config.stdioWorkingDirectory())
-                    .logEvents(config.debugTransport())
+                    .command(address.stdioCommand())
+                    .environment(address.environment())
+                    .workingDirectory(address.stdioWorkingDirectory())
+                    .logEvents(address.debugTransport())
                     .build();
         }
-        if (!config.environment().isEmpty() || !config.workingDirectory().isBlank()) {
+        if (!address.environment().isEmpty() || !address.workingDirectory().isBlank()) {
             log.warning("MCP server '" + config.key()
                     + "' sets environment/workingDirectory, which belong to a stdio subprocess.");
         }
         return StreamableHttpMcpTransport.builder()
-                .url(config.url())
-                .customHeaders(config.headers())
-                .logRequests(config.debugTransport())
-                .logResponses(config.debugTransport())
+                .url(address.url())
+                .customHeaders(address.headers())
+                .logRequests(address.debugTransport())
+                .logResponses(address.debugTransport())
                 .build();
     }
 

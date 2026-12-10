@@ -131,13 +131,22 @@ public class ToolManager {
     }
 
 
+    /**
+     * Turns one config-file server into a live connection. Which kind of address the config meant
+     * is decided here by the one field that says so, and each kind goes through its own factory, so
+     * the options that belong to a transport are the only ones that can reach it.
+     */
     public void addServer(String name, McpServerConfig.Server server) throws Exception {
-        toolProvider.addServer(new DynamicMcpToolProvider.ServerConfig(
-                name, server.url, server.command, server.args,
-                server.environment, server.workingDirectory,
-                server.headers, server.protocolVersion,
-                toSet(server.excludeTools), toSet(server.includeTools),
-                server.debugTransport));
+        boolean stdio = server.command != null && !server.command.isBlank();
+        var transport = stdio
+                ? DynamicMcpToolProvider.ServerConfig.Transport.stdio(server.command, server.args,
+                        toMap(server.environment, "environment", name), server.workingDirectory,
+                        server.debugTransport)
+                : DynamicMcpToolProvider.ServerConfig.Transport.http(server.url,
+                        toMap(server.headers, "headers", name), server.debugTransport);
+
+        toolProvider.addServer(new DynamicMcpToolProvider.ServerConfig(name, transport,
+                server.protocolVersion, toSet(server.excludeTools), toSet(server.includeTools)));
     }
 
     public String getPrompt() {
@@ -154,6 +163,18 @@ public class ToolManager {
     /** Hand-edited YAML can carry an explicit null where a tool list was expected. */
     private static Set<String> toSet(java.util.List<String> list) {
         return (list == null) ? Set.of() : Set.copyOf(list);
+    }
+
+    /** The same trap for a map: a key written without a value carries an explicit null. */
+    private static Map<String, String> toMap(Map<String, String> map, String field, String name) {
+        if (map == null) return Map.of();
+        for (Map.Entry<String, String> entry : map.entrySet()) {
+            if (entry.getValue() == null) {
+                throw new IllegalArgumentException("MCP server '" + name + "' has a key '" + entry.getKey()
+                        + "' without a value in " + field);
+            }
+        }
+        return Map.copyOf(map);
     }
 
     /**
