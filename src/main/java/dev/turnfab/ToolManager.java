@@ -133,7 +133,7 @@ public class ToolManager {
 
     public void addServer(String name, McpServerConfig.Server server) throws Exception {
         toolProvider.addServer(new DynamicMcpToolProvider.ServerConfig(
-                name, server.url, server.headers, server.protocolVersion,
+                name, server.url, server.command, server.args, server.headers, server.protocolVersion,
                 toSet(server.excludeTools), toSet(server.includeTools),
                 server.debugTransport));
     }

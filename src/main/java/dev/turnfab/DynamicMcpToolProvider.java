@@ -16,6 +16,7 @@ import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.McpTransport;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
+import dev.langchain4j.mcp.client.transport.stdio.StdioMcpTransport;
 import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 
@@ -30,6 +31,11 @@ import dev.langchain4j.service.tool.ToolProviderResult;
  * them to every {@code provideTools} call, so tool visibility is pure configuration with no
  * per-server filter lambdas. Clients added raw through {@link #addMcpClient(McpClient)} have
  * no config and expose all of their tools.
+ *
+ * <p>The transport is chosen per server by the address fields of {@link ServerConfig}: a
+ * non-blank {@code command} starts the server as a stdio subprocess, everything else connects to
+ * {@code url} over Streamable HTTP. Address fields of a config that never existed before
+ * (url-only files) therefore keep working, and closing a stdio client terminates its subprocess.
  *
  * <p>The provider is {@link #isDynamic() dynamic}: tools are re-evaluated before every LLM call,
  * so servers added or removed between turns show up immediately on the next round, without
@@ -75,21 +81,32 @@ public class DynamicMcpToolProvider extends McpToolProvider {
      * loaded from a config file. Null {@code headers}/{@code protocolVersion}/tool lists are
      * normalized to empty/default.
      *
+     * <p>The transport: a non-blank {@code command} means stdio, with {@code command} and
+     * {@code args} forming the subprocess command line; otherwise Streamable HTTP connects to
+     * {@code url}. A config that gives neither has nothing to connect to and is rejected. When
+     * both are set, stdio wins.
+     *
      * <p>Tool policy: anything in {@code excludeTools} is hidden; if {@code includeTools} is
      * non-empty, only those tools are offered. An exclude hit always loses, so the lists may
      * overlap as "everything except ...".
      */
-    public record ServerConfig(String key, String url, Map<String, String> headers, String protocolVersion,
+    public record ServerConfig(String key, String url, String command, List<String> args,
+                               Map<String, String> headers, String protocolVersion,
                                Set<String> excludeTools, Set<String> includeTools, boolean debugTransport) {
 
         /** Servers without a tool policy, full protocol defaults. */
         public ServerConfig(String key, String url, Map<String, String> headers, String protocolVersion) {
-            this(key, url, headers, protocolVersion, Set.of(), Set.of(), false);
+            this(key, url, null, List.of(), headers, protocolVersion, Set.of(), Set.of(), false);
         }
 
         public ServerConfig {
             if (key == null || key.isBlank()) throw new IllegalArgumentException("server key is required");
-            if (url == null || url.isBlank()) throw new IllegalArgumentException("server url is required");
+            if (command == null) command = "";
+            if (command.isBlank() && (url == null || url.isBlank())) {
+                throw new IllegalArgumentException(
+                        "MCP server '" + key + "' needs a 'command' (stdio) or a 'url' (Streamable HTTP)");
+            }
+            args = (args == null) ? List.of() : List.copyOf(args);
             headers = (headers == null) ? Map.of() : Map.copyOf(headers);
             protocolVersion = (protocolVersion == null) ? DEFAULT_PROTOCOL_VERSION : protocolVersion;
             excludeTools = (excludeTools == null) ? Set.of() : Set.copyOf(excludeTools);
@@ -98,8 +115,25 @@ public class DynamicMcpToolProvider extends McpToolProvider {
 
         /** Convenience for the common "Authorization: Bearer ..." header. */
         public static ServerConfig withBearerAuth(String key, String url, String apiKey) {
-            return new ServerConfig(key, url, Map.of("Authorization", "Bearer " + apiKey), null,
+            return new ServerConfig(key, url, null, List.of(), Map.of("Authorization", "Bearer " + apiKey), null,
                     Set.of(), Set.of(), false);
+        }
+
+        /** True when this server is addressed by a command line instead of a url. */
+        public boolean isStdio() {
+            return !command.isBlank();
+        }
+
+        /**
+         * The command line of a stdio server: the executable followed by its arguments. Empty for
+         * a server that is addressed by url, where {@link StdioMcpTransport} would reject it.
+         */
+        public List<String> stdioCommand() {
+            if (!isStdio()) return List.of();
+            List<String> commandLine = new ArrayList<>(args.size() + 1);
+            commandLine.add(command);
+            commandLine.addAll(args);
+            return List.copyOf(commandLine);
         }
     }
 
@@ -136,12 +170,7 @@ public class DynamicMcpToolProvider extends McpToolProvider {
      * @throws RuntimeException if the server cannot be reached or lists no tools
      */
     public McpClient addServer(ServerConfig config) {
-        McpTransport transport = StreamableHttpMcpTransport.builder()
-                .url(config.url())
-                .customHeaders(config.headers())
-                .logRequests(config.debugTransport())
-                .logResponses(config.debugTransport())
-                .build();
+        McpTransport transport = createTransport(config);
         DefaultMcpClient client = DefaultMcpClient.builder()
                 .key(config.key())
                 .transport(transport)
@@ -166,6 +195,34 @@ public class DynamicMcpToolProvider extends McpToolProvider {
         if (previous != null && previous != client) quietlyClose(previous);
         log.info("MCP server '" + config.key() + "' ready with " + tools.size() + " tools.");
         return client;
+    }
+
+    /**
+     * The transport this config describes: a stdio subprocess for a server that is addressed by a
+     * command, Streamable HTTP for one that is addressed by a url. The HTTP-only options have no
+     * equivalent on a subprocess, so they are reported rather than silently dropped.
+     */
+    private static McpTransport createTransport(ServerConfig config) {
+        if (config.isStdio()) {
+            if (!config.url().isBlank()) {
+                log.warning("MCP server '" + config.key()
+                        + "' sets both command and url; starting the subprocess it was given.");
+            }
+            if (!config.headers().isEmpty()) {
+                log.warning("MCP server '" + config.key()
+                        + "' sets headers, which the stdio transport cannot pass to a subprocess.");
+            }
+            return StdioMcpTransport.builder()
+                    .command(config.stdioCommand())
+                    .logEvents(config.debugTransport())
+                    .build();
+        }
+        return StreamableHttpMcpTransport.builder()
+                .url(config.url())
+                .customHeaders(config.headers())
+                .logRequests(config.debugTransport())
+                .logResponses(config.debugTransport())
+                .build();
     }
 
     /**
