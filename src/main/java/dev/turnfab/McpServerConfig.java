@@ -20,6 +20,17 @@ public class McpServerConfig extends ConfigBase {
 		public String command = "";
 		/** Arguments of {@link #command}, in the order they are passed to the subprocess. */
 		public List<String> args = new ArrayList<>();
+		/**
+		 * Environment variables of the stdio subprocess, for a server that wants its configuration
+		 * or its credentials passed that way. Ignored by a server that is addressed by url.
+		 */
+		public Map<String, String> environment = new LinkedHashMap<>();
+		/**
+		 * The directory the stdio subprocess starts in. When it is unset, the subprocess inherits
+		 * the directory of this application; use it for servers that resolve files relative to
+		 * their working directory. Ignored by a server that is addressed by url.
+		 */
+		public String workingDirectory = "";
 		public Map<String, String> headers = new LinkedHashMap<>();
 		public String protocolVersion = DynamicMcpToolProvider.DEFAULT_PROTOCOL_VERSION;
 		public List<String> excludeTools = new ArrayList<>();

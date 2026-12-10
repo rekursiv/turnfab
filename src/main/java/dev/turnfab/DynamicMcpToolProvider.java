@@ -1,5 +1,6 @@
 package dev.turnfab;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -84,39 +85,59 @@ public class DynamicMcpToolProvider extends McpToolProvider {
      * <p>The transport: a non-blank {@code command} means stdio, with {@code command} and
      * {@code args} forming the subprocess command line; otherwise Streamable HTTP connects to
      * {@code url}. A config that gives neither has nothing to connect to and is rejected. When
-     * both are set, stdio wins.
+     * both are set, stdio wins. {@code environment} and {@code workingDirectory} belong to the
+     * subprocess and are ignored by the HTTP transport.
      *
      * <p>Tool policy: anything in {@code excludeTools} is hidden; if {@code includeTools} is
      * non-empty, only those tools are offered. An exclude hit always loses, so the lists may
      * overlap as "everything except ...".
      */
     public record ServerConfig(String key, String url, String command, List<String> args,
+                               Map<String, String> environment, String workingDirectory,
                                Map<String, String> headers, String protocolVersion,
                                Set<String> excludeTools, Set<String> includeTools, boolean debugTransport) {
 
         /** Servers without a tool policy, full protocol defaults. */
         public ServerConfig(String key, String url, Map<String, String> headers, String protocolVersion) {
-            this(key, url, null, List.of(), headers, protocolVersion, Set.of(), Set.of(), false);
+            this(key, url, null, List.of(), Map.of(), null, headers, protocolVersion, Set.of(), Set.of(), false);
         }
 
         public ServerConfig {
             if (key == null || key.isBlank()) throw new IllegalArgumentException("server key is required");
             if (command == null) command = "";
+            if (workingDirectory == null) workingDirectory = "";
             if (command.isBlank() && (url == null || url.isBlank())) {
                 throw new IllegalArgumentException(
                         "MCP server '" + key + "' needs a 'command' (stdio) or a 'url' (Streamable HTTP)");
             }
             args = (args == null) ? List.of() : List.copyOf(args);
-            headers = (headers == null) ? Map.of() : Map.copyOf(headers);
+            environment = withNoNullValues(environment, "environment", key);
+            headers = withNoNullValues(headers, "headers", key);
             protocolVersion = (protocolVersion == null) ? DEFAULT_PROTOCOL_VERSION : protocolVersion;
             excludeTools = (excludeTools == null) ? Set.of() : Set.copyOf(excludeTools);
             includeTools = (includeTools == null) ? Set.of() : Set.copyOf(includeTools);
         }
 
+        /**
+         * Copies one of the maps a config carries. Hand-edited YAML leaves a null value wherever an
+         * entry was written with a key but no value, and {@link Map#copyOf(Map)} would refuse that
+         * later on with a message that says nothing about which server is wrong.
+         */
+        private static Map<String, String> withNoNullValues(Map<String, String> map, String field, String key) {
+            if (map == null) return Map.of();
+            for (Map.Entry<String, String> entry : map.entrySet()) {
+                if (entry.getValue() == null) {
+                    throw new IllegalArgumentException("MCP server '" + key + "' has a key '" + entry.getKey()
+                            + "' without a value in " + field);
+                }
+            }
+            return Map.copyOf(map);
+        }
+
         /** Convenience for the common "Authorization: Bearer ..." header. */
         public static ServerConfig withBearerAuth(String key, String url, String apiKey) {
-            return new ServerConfig(key, url, null, List.of(), Map.of("Authorization", "Bearer " + apiKey), null,
-                    Set.of(), Set.of(), false);
+            return new ServerConfig(key, url, null, List.of(), Map.of(), null,
+                    Map.of("Authorization", "Bearer " + apiKey), null, Set.of(), Set.of(), false);
         }
 
         /** True when this server is addressed by a command line instead of a url. */
@@ -134,6 +155,15 @@ public class DynamicMcpToolProvider extends McpToolProvider {
             commandLine.add(command);
             commandLine.addAll(args);
             return List.copyOf(commandLine);
+        }
+
+        /**
+         * The directory the stdio subprocess runs in, or {@code null} to let it inherit the
+         * directory of this process. A blank {@code workingDirectory} means unset: passing
+         * {@code Path.of("")} to the subprocess would make it a path that exists.
+         */
+        public Path stdioWorkingDirectory() {
+            return workingDirectory.isBlank() ? null : Path.of(workingDirectory);
         }
     }
 
@@ -214,8 +244,14 @@ public class DynamicMcpToolProvider extends McpToolProvider {
             }
             return StdioMcpTransport.builder()
                     .command(config.stdioCommand())
+                    .environment(config.environment())
+                    .workingDirectory(config.stdioWorkingDirectory())
                     .logEvents(config.debugTransport())
                     .build();
+        }
+        if (!config.environment().isEmpty() || !config.workingDirectory().isBlank()) {
+            log.warning("MCP server '" + config.key()
+                    + "' sets environment/workingDirectory, which belong to a stdio subprocess.");
         }
         return StreamableHttpMcpTransport.builder()
                 .url(config.url())
