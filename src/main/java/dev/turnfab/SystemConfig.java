@@ -11,6 +11,8 @@ public class SystemConfig extends ConfigBase {
 	public boolean logToConsole=true;
 	public boolean logToFile=false;
 
+	public boolean useDefaultModel=true;
+
 	public String sessionPath = "../turnfab_sessions/";
 
 }

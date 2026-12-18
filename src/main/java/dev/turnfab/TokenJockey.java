@@ -37,6 +37,7 @@ public class TokenJockey {
 
     @Inject private Logger log;
     @Inject private EventBus eb;
+    @Inject private SystemConfig sysCfg;
     @Inject private SetupConfig setupCfg;
     @Inject private DynamicMcpToolProvider toolProvider;
     @Inject private ToolManager toolManager;
@@ -90,8 +91,13 @@ public class TokenJockey {
     private void ensureMemory() {
         if (chatMemory != null) return;
 
-        modelCfgMgr = ConfigManager.yaml(ModelConfig.class, "../turnfab_config/"+setupCfg.modelConfig);
-        modelCfg = modelCfgMgr.load();
+        if (!sysCfg.useDefaultModel && setupCfg.modelConfig != null && !setupCfg.modelConfig.isBlank()) {
+            modelCfgMgr = ConfigManager.yaml(ModelConfig.class, "../turnfab_config/"+setupCfg.modelConfig);
+            modelCfg = modelCfgMgr.load();
+        } else {
+            modelCfg = new ModelConfig();  // use defaults
+        }
+
         chatMemory = new JournalingChatMemory(
                 TokenWindowChatMemory.withMaxTokens(calcMaxTokens(), windowEstimator), () -> turnNumber);
     }
