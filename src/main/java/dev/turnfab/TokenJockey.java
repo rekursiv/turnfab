@@ -188,6 +188,7 @@ public class TokenJockey {
 
         stream
                 .onPartialThinkingWithContext((PartialThinking partialThinking, PartialThinkingContext context) -> {
+                    if (!setupCfg.enableThinking) return;
                     if (partialThinking.text() == null || partialThinking.text().isEmpty()) return;
                     recomputeStatsIfPending();
                     if (subSection != Section.THINKING) {
