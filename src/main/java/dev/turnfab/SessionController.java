@@ -1,15 +1,20 @@
 package dev.turnfab;
 
 import com.cathive.fx.guice.FXMLController;
+import com.cathive.fx.guice.GuiceFXMLLoader;
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
+import javafx.application.Platform;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
+import javafx.scene.Scene;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
 
 import java.awt.*;
 import java.io.File;
@@ -25,6 +30,7 @@ public class SessionController {
 	@Inject private Logger log;
 	@Inject private SystemConfig sysCfg;
 	@Inject private EventBus eb;
+	@Inject private GuiceFXMLLoader fxmlLoader;
 
 	@FXML private TableView<SessionData> tbvSessions;
 	@FXML private TableColumn<SessionData, String> tbcSessionName;
@@ -59,7 +65,8 @@ public class SessionController {
 	@FXML
 	public void onHistory() {
 		if (selectedSession != null) {
-			eb.post(new SessionLoadEvent(selectedSession.getName(), sysCfg.sessionPath, 0));
+//			eb.post(new SessionLoadEvent(selectedSession.getName(), sysCfg.sessionPath, 0));
+			viewHistory(null);
 		}
 	}
 
@@ -95,6 +102,36 @@ public class SessionController {
 		walkSessions();
 	}
 
+	@FXML
+	public void onViewMdFile() {
+		File file = askUserWhatToLoad();
+		if (file != null) {
+			viewHistory(file);
+		}
+	}
+
+	private void viewHistory(File file) {
+        GuiceFXMLLoader.Result res = null;
+        try {
+            res = fxmlLoader.load(getClass().getResource("History.fxml"));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        HistoryController ctlr = (HistoryController) res.getController();
+		Scene scene = new Scene(res.getRoot());
+		scene.getStylesheets().add(getClass().getResource("application.css").toExternalForm());
+		Stage stage = new Stage();
+		if (file == null) stage.setTitle("Session History: "+selectedSession.getName());
+		else stage.setTitle("MD File: "+file.getName());
+		stage.setScene(scene);
+		stage.show();
+
+		if (file == null) {
+			Platform.runLater(() -> ctlr.loadHistoryFromSession(selectedSession.getName(), sysCfg.sessionPath));
+		} else {
+			Platform.runLater(() -> ctlr.loadHistoryFromFile(file));
+		}
+	}
 
 	private void onSelect(SessionData sessionData) {
 		selectedSession = sessionData;
@@ -123,6 +160,14 @@ public class SessionController {
 				if (setupConfig != null) tbvSessions.getItems().add(new SessionData(setupConfig, sessionName));
 			}
 		}
+	}
+
+	private File askUserWhatToLoad() {
+		FileChooser fileChooser = new FileChooser();
+		fileChooser.setInitialDirectory(new File("../turnfab_sessions_legacy"));
+		fileChooser.setTitle("Load Markdown File:");
+		fileChooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("Markdown Files", "*.md"));
+		return fileChooser.showOpenDialog(tbvSessions.getScene().getWindow());
 	}
 
 	private record SessionData(SetupConfig setupConfig, String sessionName) {
