@@ -221,45 +221,6 @@ public class ToolManager {
         return sb.toString();
     }
 
-    /**
-     * The tool setup as it stands: what the two selection lists say, plus which keys are actually
-     * connected right now. The two can disagree, and both halves matter -- the lists are what a session
-     * file has to restore, the connected keys are what the model could actually call.
-     */
-    public SessionFileLegacy.ToolSetup currentSetup() {
-        return new SessionFileLegacy.ToolSetup(
-                (setupCfg.mcpServers == null) ? List.of() : List.copyOf(setupCfg.mcpServers),
-                (setupCfg.toolContext == null) ? List.of() : List.copyOf(setupCfg.toolContext),
-                toolProvider.getMcpClientKeys());
-    }
-
-    /**
-     * Puts the tool setup back the way a session file had it: selection first, then the connect that
-     * selection drives, then a look at what the file expected to be talking to.
-     *
-     * @throws Exception if any server refuses to come up, exactly as "Load Tools" would
-     */
-    public List<String> applySetup(SessionFileLegacy.ToolSetup setup) throws Exception {
-        setupCfg.mcpServers = new ArrayList<>(setup.mcpServers());
-        setupCfg.toolContext = new ArrayList<>(setup.toolContext());
-        enabledNames = null;
-        loadTools();
-
-        // If loadTools bailed out, enabledNames is still null and nothing gets closed: it is better to
-        // keep the tools that are up than to tear them all down over a config that didn't load.
-        if (enabledNames != null) {
-            closeServersNotEnabled(enabledNames);
-        }
-
-        List<String> live = toolProvider.getMcpClientKeys();
-        for (String expected : setup.connected()) {
-            if (!live.contains(expected)) {
-                log.warning("This session used MCP server '" + expected + "'; it is not available now.");
-            }
-        }
-        return live;
-    }
-
     private String getMcpInst(McpClient mcpClient) {
         if (mcpClient == null) {
             return "MCP client not ready.";

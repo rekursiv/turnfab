@@ -50,20 +50,6 @@
                   <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
                </HBox.margin>
             </Button>
-                    <Button mnemonicParsing="false" onAction="#onLoadLegacySession" text="Load Legacy Session">
-                        <HBox.margin>
-                            <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
-                        </HBox.margin>
-                    </Button>
-                    <Button mnemonicParsing="false" onAction="#onSaveMd" text="Save MD">
-                        <HBox.margin>
-                            <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
-                        </HBox.margin>
-                    </Button>
-            <Button mnemonicParsing="false" onAction="#onSaveLegacySession" text="Save Legacy Session">
-               <HBox.margin>
-                  <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
-               </HBox.margin></Button>
                 </children>
             </HBox>
         </children>

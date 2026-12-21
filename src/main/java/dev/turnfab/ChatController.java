@@ -15,7 +15,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
-import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import java.io.File;
@@ -24,7 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 
@@ -162,7 +160,7 @@ public class ChatController {
 		sessionName = evt.getName();
 		File mdFile = new File(evt.getPath()+"/"+evt.getName(), "history.md");
         try {
-            showMarkdown(Files.readString(mdFile.toPath()), evt.getTurns()+1);
+            renderMarkdown(Files.readString(mdFile.toPath()), evt.getTurns()+1);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -246,102 +244,19 @@ public class ChatController {
 		stage.show();
 	}
 
-
-
-	/////////////   LEGACY SESSIONS   /////////////////
-
-
-	@FXML
-	public void onSaveMd() throws IOException {
-		File selectedFile = askUserWhereToSave("_MD", "Save Markdown File As:");
-		if (selectedFile!=null) {
-			eb.post(new LogEvent("  Saving markdown to: "+selectedFile.getAbsolutePath()+"\n"));
-			Files.writeString(selectedFile.toPath(), mdRaw.toString());
-		}
-	}
-
-	/**
-	 * Transcript plus the ChatMemory that would be needed to carry on from here, in one file. Saving is
-	 * safe mid-turn -- worst case the tail is an unfinished tool call, which is trimmed on the way back
-	 * in -- but it is between turns that the snapshot is the most honest.
-	 */
-	@FXML
-	public void onSaveLegacySession() {
-		File selectedFile = askUserWhereToSave("_SESSION", "Save Session As:");
-		if (selectedFile==null) return;
-		eb.post(new LogEvent("  Saving session to: "+selectedFile.getAbsolutePath()+"\n"));
-		try {
-			SessionFileLegacy.save(selectedFile.toPath(), tokenJockey.currentSessionLegacy(mdRaw.toString()));
-		} catch (IOException e) {
-			// The save verifies what it wrote, so this is where a file that would load back wrong ends up.
-			log.log(Level.SEVERE, "Session save failed", e);
-			eb.post(new LogEvent("  !! Session save failed: "+e.getMessage()+"\n"));
-		}
-	}
-
-	/**
-	 * Loads either flavour of file: a session file restores the memory and shows its transcript, a plain
-	 * markdown file is view-only, exactly as it always was.
-	 */
-	@FXML
-	public void onLoadLegacySession() throws IOException {
-		if (btnSend.isDisabled()) {
-			eb.post(new LogEvent("  A turn is still running -- load between turns.\n"));
-			return;
-		}
-		File selectedFile = askUserWhatToLoad();
-		if (selectedFile==null) return;
-		eb.post(new LogEvent("  Loading "+selectedFile.getAbsolutePath()+"\n"));
-
-		SessionFileLegacy.Session loaded;
-		try {
-			loaded = SessionFileLegacy.load(selectedFile.toPath()).orElse(null);
-		} catch (IOException e) {
-			log.log(Level.SEVERE, "Session load failed", e);
-			eb.post(new LogEvent("  !! Load failed: "+e.getMessage()+"\n"));
-			return;
-		}
-		if (loaded != null) {
-			tokenJockey.loadSessionLegacy(loaded);
-			showMarkdown(loaded.markdown(), loaded.turnNumber() + 1);
-		} else {
-			showMarkdown(Files.readString(selectedFile.toPath()), 0);
-		}
-	}
-
 	/**
 	 * Loads a whole transcript as history. The view keeps details closed unless their turn tag matches
 	 * {@code nextLiveTurn}, so plain files use a sentinel and saved sessions use the turn after the one
 	 * they were saved at.
 	 */
-	private void showMarkdown(String content, int nextLiveTurn) {
+	private void renderMarkdown(String content, int nextLiveTurn) {
 		msView.reset();
 		if (nextLiveTurn == 0) msView.loadSession(content, Integer.MAX_VALUE);
 		else msView.loadSession(content, nextLiveTurn);
 		mdRaw = new StringBuilder(content);
 	}
 
-	private File askUserWhereToSave(String fileNameSuffix, String title) {
-		FileChooser fileChooser = new FileChooser();
-		fileChooser.setInitialDirectory(new File("../turnfab_sessions_legacy"));
-		fileChooser.setTitle(title);
-		fileChooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("Markdown Files", "*.md"));
-		String dateTimeStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
-		fileChooser.setInitialFileName(dateTimeStr+fileNameSuffix+".md");
-		return fileChooser.showSaveDialog(txaToSend.getScene().getWindow());
-	}
-
-	private File askUserWhatToLoad() {
-		FileChooser fileChooser = new FileChooser();
-		fileChooser.setInitialDirectory(new File("../turnfab_sessions_legacy"));
-		fileChooser.setTitle("Load Markdown File:");
-		fileChooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("Markdown Files", "*.md"));
-		return fileChooser.showOpenDialog(txaToSend.getScene().getWindow());
-	}
-
-
 	///////////   TEST     ///////////
-
 
 	@FXML
 	public void onTest() {
