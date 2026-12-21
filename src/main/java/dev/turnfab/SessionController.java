@@ -92,7 +92,7 @@ public class SessionController {
 		} else {
 			String srcPathStr = System.getProperty("user.dir")+"/"+sysCfg.sessionPath+selectedSession.getName();
 			String dstPathStr = System.getProperty("user.dir")+"/"+destDir+selectedSession.getName();
-			log.info("Move Selected: moving session from " + srcPathStr + " to " + dstPathStr);
+//			log.info("Move Selected: moving session from " + srcPathStr + " to " + dstPathStr);
             try {
                 Files.move(Paths.get(srcPathStr), Paths.get(dstPathStr));
             } catch (IOException e) {
@@ -100,12 +100,6 @@ public class SessionController {
             }
 			tbvSessions.getItems().remove(selectedSession);
         }
-	}
-
-	private String getSubDir() {
-		Toggle selected = tlgDir.getSelectedToggle();
-		if (selected == null) return "";
-		else return (String) selected.getUserData();
 	}
 
 	@FXML
@@ -133,19 +127,13 @@ public class SessionController {
 
 	@FXML
 	public void onBrowseFiles() {
-		if (selectedSession != null) {
-            try {
-                Desktop.getDesktop().open(Path.of(sysCfg.sessionPath+selectedSession.getName()).toFile());
-            } catch (IOException e) {
-                log.warning("Error browsing files: "+e.getMessage());
-            }
+		String path = sysCfg.sessionPath;
+		if (selectedSession!=null) path+=selectedSession.getName();
+        try {
+            Desktop.getDesktop().open(Path.of(path).toFile());
+        } catch (IOException e) {
+            log.warning("Error browsing files: "+e.getMessage());
         }
-	}
-
-	@FXML
-	public void onUpdate() {
-		tbvSessions.getItems().clear();
-		walkSessions();
 	}
 
 	@FXML
@@ -154,6 +142,12 @@ public class SessionController {
 		if (file != null) {
 			viewHistory(file);
 		}
+	}
+
+	private String getSubDir() {
+		Toggle selected = tlgDir.getSelectedToggle();
+		if (selected == null) return "";
+		else return (String) selected.getUserData();
 	}
 
 	private void viewHistory(File file) {
