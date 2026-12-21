@@ -18,6 +18,48 @@
             </TableView>
             <HBox>
                <children>
+                  <Label fx:id="lblSessionPath" prefWidth="200.0" text="DIR">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                  </Label>
+                  <Button mnemonicParsing="false" onAction="#onSetWorkingDir" text="Set Working Dir">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </Button>
+                  <RadioButton mnemonicParsing="false" selected="true" text="Main" userData="">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                     <toggleGroup>
+                        <ToggleGroup fx:id="tlgDir" />
+                     </toggleGroup>
+                  </RadioButton>
+                  <RadioButton mnemonicParsing="false" text="ProtoPlant" toggleGroup="$tlgDir" userData="_pp">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                  </RadioButton>
+                  <RadioButton mnemonicParsing="false" text="Archive" toggleGroup="$tlgDir" userData="_archive">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                  </RadioButton>
+                  <RadioButton mnemonicParsing="false" text="Trash" toggleGroup="$tlgDir" userData="_trash">
+                     <HBox.margin>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+                     </HBox.margin>
+                  </RadioButton>
+                  <Button mnemonicParsing="false" onAction="#onMoveSelected" text="Move Selected">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </Button>
+               </children>
+            </HBox>
+            <HBox>
+               <children>
                   <Button mnemonicParsing="false" onAction="#onHistory" text="View History">
                      <HBox.margin>
                         <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
@@ -33,19 +75,19 @@
                         <Insets bottom="4.0" left="20.0" right="4.0" top="4.0" />
                      </HBox.margin>
                   </Button>
-                  <Button mnemonicParsing="false" onAction="#onBrowseFiles" text="Browse Files">
+                  <Button mnemonicParsing="false" onAction="#onViewMdFile" text="View MD File">
                      <HBox.margin>
                         <Insets bottom="4.0" left="80.0" right="4.0" top="4.0" />
+                     </HBox.margin>
+                  </Button>
+                  <Button mnemonicParsing="false" onAction="#onBrowseFiles" text="Browse Files">
+                     <HBox.margin>
+                        <Insets bottom="4.0" left="20.0" right="4.0" top="4.0" />
                      </HBox.margin>
                   </Button>
                   <Button mnemonicParsing="false" onAction="#onUpdate" text="Update Table">
                      <HBox.margin>
                         <Insets bottom="4.0" left="20.0" right="4.0" top="4.0" />
-                     </HBox.margin>
-                  </Button>
-                  <Button mnemonicParsing="false" onAction="#onViewMdFile" text="View MD File">
-                     <HBox.margin>
-                        <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
                      </HBox.margin>
                   </Button>
                </children>

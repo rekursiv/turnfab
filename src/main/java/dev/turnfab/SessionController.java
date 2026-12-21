@@ -9,17 +9,19 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.scene.Scene;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.*;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
-import java.awt.*;
+import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -44,8 +46,12 @@ public class SessionController {
 	@FXML private TextField txfMcpServers;
 	@FXML private TextField txfToolContext;
 
+	@FXML private Label lblSessionPath;
+	@FXML private ToggleGroup tlgDir;
+
 	private final ConfigManager<SetupConfig> setupCfgMgr = ConfigManager.yaml(SetupConfig.class, null);
 	private SessionData selectedSession;
+	private String sessionPath;
 
 	@FXML
 	private void initialize() {
@@ -59,7 +65,47 @@ public class SessionController {
 		tbvSessions.getSelectionModel().selectedItemProperty().addListener(
 				(_, _, newValue) -> onSelect(newValue));
 
+		sessionPath = sysCfg.sessionPath;
+		lblSessionPath.setText(sessionPath);
 		walkSessions();
+	}
+
+	@FXML
+	public void onSetWorkingDir() {
+		String subDir = getSubDir();
+		if (subDir.isBlank()) sysCfg.sessionPath = sessionPath;
+		else sysCfg.sessionPath = sessionPath + subDir + "/";
+		lblSessionPath.setText(sysCfg.sessionPath);
+		tbvSessions.getItems().clear();
+		walkSessions();
+	}
+
+	@FXML
+	public void onMoveSelected() {
+		if (selectedSession == null) return;
+		String destDir = null;
+		String subDir = getSubDir();
+		if (subDir.isBlank()) destDir = sessionPath;
+		else destDir = sessionPath + subDir + "/";
+		if (destDir.equals(sysCfg.sessionPath)) {
+			log.warning("Move Selected: cannot move session, src and dest are the same");
+		} else {
+			String srcPathStr = System.getProperty("user.dir")+"/"+sysCfg.sessionPath+selectedSession.getName();
+			String dstPathStr = System.getProperty("user.dir")+"/"+destDir+selectedSession.getName();
+			log.info("Move Selected: moving session from " + srcPathStr + " to " + dstPathStr);
+            try {
+                Files.move(Paths.get(srcPathStr), Paths.get(dstPathStr));
+            } catch (IOException e) {
+				log.warning("Move Selected: error moving session: " + e.getMessage());
+            }
+			tbvSessions.getItems().remove(selectedSession);
+        }
+	}
+
+	private String getSubDir() {
+		Toggle selected = tlgDir.getSelectedToggle();
+		if (selected == null) return "";
+		else return (String) selected.getUserData();
 	}
 
 	@FXML
@@ -135,10 +181,18 @@ public class SessionController {
 
 	private void onSelect(SessionData sessionData) {
 		selectedSession = sessionData;
-		txaSystemPrompt.setText(sessionData.getSetupConfig().systemPrompt);
-		txaUserPrompt.setText(sessionData.getSetupConfig().userPrompt);
-		txfMcpServers.setText(list2csv(sessionData.getSetupConfig().mcpServers));
-		txfToolContext.setText(list2csv(sessionData.getSetupConfig().toolContext));
+		if (sessionData==null) {
+			txaSystemPrompt.setText("");
+			txaUserPrompt.setText("");
+			txfMcpServers.setText("");
+			txfToolContext.setText("");
+		} else {
+			txaSystemPrompt.setText(sessionData.getSetupConfig().systemPrompt);
+			txaUserPrompt.setText(sessionData.getSetupConfig().userPrompt);
+			txfMcpServers.setText(list2csv(sessionData.getSetupConfig().mcpServers));
+			txfToolContext.setText(list2csv(sessionData.getSetupConfig().toolContext));
+		}
+
 	}
 
 	private String list2csv(List<String> list) {
@@ -149,7 +203,7 @@ public class SessionController {
         File[] files = Path.of(sysCfg.sessionPath).toFile().listFiles();
         assert files != null;
         for (var sessionDir : files) {
-			if (sessionDir.isDirectory()) {
+			if (sessionDir.isDirectory() && !sessionDir.getName().startsWith("_")) {
 				var sessionName = sessionDir.getName();
                 SetupConfig setupConfig = null;
                 try {

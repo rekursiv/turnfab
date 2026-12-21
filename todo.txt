@@ -1,22 +1,16 @@
 
-=== Sessions ===
 
-add session to list on save
+replace QwenMode:
+  reproduce with settings saved in ModelConfig
+  list of named configs (modes?) with different params (replace thinking checkbox with name selector)
+
+=== Sessions ===
 
 "unsaved session" indicator: * in tab?
 
-support subdirs:
-  any dir that starts with . is skipped in session list scan
-  dirs starting with . are scanned and put in ChoiceBox
-    recursive mode to show all??
-
 optional files in session dir: html file, json file with "evicted" msgs from journal
 
-lazy load tabs for Setup, Chat, History
-  need tab management
-
 === Setup tab  ===
-
 
 "Begin Chat" btn: rename "Start New Session"
   should this "reset" the chat back to turn #1 and reset MarkdownView?
