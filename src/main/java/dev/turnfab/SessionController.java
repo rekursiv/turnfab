@@ -33,6 +33,7 @@ public class SessionController {
 	@Inject private SystemConfig sysCfg;
 	@Inject private EventBus eb;
 	@Inject private GuiceFXMLLoader fxmlLoader;
+	@Inject private ConfigManager<SystemConfig> sysCfgMgr;
 
 	@FXML private TableView<SessionData> tbvSessions;
 	@FXML private TableColumn<SessionData, String> tbcSessionName;
@@ -66,21 +67,16 @@ public class SessionController {
 				(_, _, newValue) -> onSelect(newValue));
 
 		sessionPath = sysCfg.sessionPath;
-		lblSessionPath.setText(sessionPath);
-		walkSessions();
+		setWorkingDir(sysCfg.sessionSubDir);
+		setSubDir(sysCfg.sessionSubDir);
 	}
 
-	@FXML
+    @FXML
 	public void onSetWorkingDir() {
-		String subDir = getSubDir();
-		if (subDir.isBlank()) sysCfg.sessionPath = sessionPath;
-		else sysCfg.sessionPath = sessionPath + subDir + "/";
-		lblSessionPath.setText(sysCfg.sessionPath);
-		tbvSessions.getItems().clear();
-		walkSessions();
+		setWorkingDir(getSubDir());
 	}
 
-	@FXML
+    @FXML
 	public void onMoveSelected() {
 		if (selectedSession == null) return;
 		String destDir = null;
@@ -144,10 +140,40 @@ public class SessionController {
 		}
 	}
 
+	@FXML
+	public void onSaveDefaultSubDir() {
+		String temp = sysCfg.sessionPath;
+		sysCfg.sessionPath = sessionPath;
+		sysCfg.sessionSubDir = getSubDir();
+        try {
+            sysCfgMgr.save(sysCfg);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        sysCfg.sessionPath = temp;
+	}
+
 	private String getSubDir() {
 		Toggle selected = tlgDir.getSelectedToggle();
 		if (selected == null) return "";
 		else return (String) selected.getUserData();
+	}
+
+	private void setSubDir(String sessionSubDir) {
+		for (Toggle toggle : tlgDir.getToggles()) {
+			if (toggle.getUserData().equals(sessionSubDir)) {
+				toggle.setSelected(true);
+				break;
+			}
+		}
+	}
+
+	private void setWorkingDir(String subDir) {
+		if (subDir.isBlank()) sysCfg.sessionPath = sessionPath;
+		else sysCfg.sessionPath = sessionPath + subDir + "/";
+		lblSessionPath.setText(sysCfg.sessionPath);
+		tbvSessions.getItems().clear();
+		walkSessions();
 	}
 
 	private void viewHistory(File file) {

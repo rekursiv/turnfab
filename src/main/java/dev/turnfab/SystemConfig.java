@@ -15,4 +15,6 @@ public class SystemConfig extends ConfigBase {
 
 	public String sessionPath = "../turnfab_sessions/";
 
+	public String sessionSubDir = "";
+
 }

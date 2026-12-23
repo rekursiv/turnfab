@@ -6,6 +6,8 @@ replace QwenMode:
 
 === Sessions ===
 
+add 2 columns: MCP servers and tool context
+
 "unsaved session" indicator: * in tab?
 
 optional files in session dir: html file, json file with "evicted" msgs from journal
