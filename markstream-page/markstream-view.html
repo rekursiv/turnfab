@@ -47,6 +47,19 @@
       #app .hide-code-headers .code-block-header {
         display: none;
       }
+
+      /*
+       * Find-in-page highlights, wrapped by window.msFind and unwrapped by
+       * window.msFindClear. The current match gets the stronger color so
+       * prev/next navigation is visible even in a wall of highlights.
+       */
+      #app mark.ms-find {
+        background: #ffe58a;
+        color: inherit;
+      }
+      #app mark.ms-find-current {
+        background: #ff9633;
+      }
     </style>
   </head>
   <body>

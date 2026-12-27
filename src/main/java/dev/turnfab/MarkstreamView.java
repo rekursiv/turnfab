@@ -5,8 +5,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.Inject;
 import javafx.application.Platform;
 import javafx.concurrent.Worker.State;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.event.EventHandler;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
 
@@ -129,6 +141,33 @@ public class MarkstreamView {
   private static final ObjectMapper JACKSON = new ObjectMapper();
   private volatile boolean ready = false;
 
+  /** Set between the first {@link #append(String)} of a stream and {@link #complete()}. */
+  private boolean streaming = false;
+
+  // Find-in-page state: mirrors what the page's msFind/msFindStep returned.
+  private boolean findActive = false;
+  private int findCount = 0;
+  private int findCurrent = 0;
+
+  /** Overlay root: the view's content plus the find bar pinned to its top-right. */
+  private final StackPane rootStack = new StackPane();
+  private final HBox findBar = new HBox();
+  private final TextField fldFind = new TextField();
+  private final Label lblFindCount = new Label();
+  private Scene watchedScene = null;
+
+  /** Ctrl+F opens the bar, Escape closes it. Filtered on the scene, because
+   * the WebView takes focus and swallows the key before any node listener sees it. */
+  private final EventHandler<KeyEvent> findKeyHandler = e -> {
+    if (e.isControlDown() && e.getCode() == KeyCode.F) {
+      showFindBar();
+      e.consume();
+    } else if (findBar.isVisible() && e.getCode() == KeyCode.ESCAPE) {
+      hideFindBar();
+      e.consume();
+    }
+  };
+
   /** The page's own URL, and the folder it sits in: everything below that is still our page. */
   private String pageUrl;
   private String pageBase;
@@ -158,6 +197,26 @@ public class MarkstreamView {
   public MarkstreamView() {
     borderPane.setCenter(webView);
     webView.setContextMenuEnabled(false);
+    buildFindBar();
+    rootStack.getChildren().setAll(borderPane, findBar);
+    StackPane.setAlignment(findBar, Pos.TOP_RIGHT);
+    // A StackPane stretches its managed children to fill it, and a plain HBox's
+    // max size is unbounded - without this the bar would cover the whole view
+    // the moment it appears. Pin it to its natural size instead.
+    findBar.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+    StackPane.setMargin(findBar, new Insets(8, 8, 0, 0));
+    // The bar follows the view into whichever scene hosts it, and the hotkey
+    // is installed on that scene - re-installed if the scene ever changes.
+    borderPane.sceneProperty().addListener((obs, was, scene) -> {
+      if (scene == null || scene == watchedScene) {
+        return;
+      }
+      if (watchedScene != null) {
+        watchedScene.removeEventFilter(KeyEvent.KEY_PRESSED, findKeyHandler);
+      }
+      watchedScene = scene;
+      scene.addEventFilter(KeyEvent.KEY_PRESSED, findKeyHandler);
+    });
     URL url = getClass().getResource(PAGE_RESOURCE);
     if (url == null) {
       log.warning(
@@ -422,7 +481,7 @@ public class MarkstreamView {
    * @return the WebView container node
    */
   public Node getView() {
-    return borderPane;
+    return rootStack;
   }
 
   /**
@@ -442,6 +501,7 @@ public class MarkstreamView {
     }
     engine.executeScript("msReset();");
     served.setLength(0);
+    resetFindState();
   }
 
   /**
@@ -460,12 +520,20 @@ public class MarkstreamView {
       log.warning("Markstream page not loaded yet, content chunk dropped");
       return;
     }
+    if (findActive) {
+      // Highlights may not survive into a stream: unwrap them before the first
+      // chunk so the renderer never patches a DOM carrying our marks, and the
+      // page's own incremental parser starts from the shape it expects.
+      clearFind();
+    }
+    streaming = true;
     engine.executeScript("msAppend(" + jsStringLiteral(chunk) + ");");
     served.append(chunk);
   }
 
   /** Marks the current stream as complete. */
   public void complete() {
+    streaming = false;
     if (!ready) {
       return;
     }
@@ -590,6 +658,154 @@ public class MarkstreamView {
             + "; })();");
     ready = false;
     log.info("Page markup replaced with " + html.length() + " characters of HTML");
+  }
+
+  // --- find in page ------------------------------------------------------------
+
+  /**
+   * Highlights every occurrence of {@code query} in the rendered transcript and
+   * jumps to the first. The page walks its own DOM (shadow roots included), so
+   * matches inside a closed {@code <details>} block are found too, and the block
+   * is opened before scrolling to the match.
+   *
+   * <p>Refused while a stream is in flight: the renderer replaces its DOM as
+   * chunks arrive, and highlights may not coexist with that.
+   *
+   * @param query text to look for, matched case-insensitively
+   * @return the number of matches, or 0 when there are none or the search was refused
+   */
+  public int find(String query) {
+    if (query == null || query.isBlank()) {
+      return 0;
+    }
+    if (!ready) {
+      log.warning("Markstream page not loaded yet, cannot search");
+      return 0;
+    }
+    if (streaming) {
+      log.info("Find is disabled while text is streaming in");
+      return 0;
+    }
+    try {
+      Object result = engine.executeScript("msFind(" + jsStringLiteral(query) + ");");
+      findCount = result instanceof Number n ? n.intValue() : 0;
+      findActive = true;
+      findCurrent = findCount > 0 ? 1 : 0;
+      updateFindLabel();
+      return findCount;
+    } catch (RuntimeException ex) {
+      log.log(Level.WARNING, "MarkstreamView.find failed", ex);
+      return 0;
+    }
+  }
+
+  /**
+   * Moves to the previous ({@code direction < 0}) or next match, wrapping around
+   * at the ends.
+   *
+   * @param direction -1 for previous, anything else for next
+   * @return the 1-based position of the current match, or 0 when there is nothing to navigate
+   */
+  public int findStep(int direction) {
+    if (!ready || !findActive || findCount == 0) {
+      return 0;
+    }
+    try {
+      Object result = engine.executeScript("msFindStep(" + direction + ");");
+      findCurrent = result instanceof Number n ? n.intValue() : 0;
+      updateFindLabel();
+      return findCurrent;
+    } catch (RuntimeException ex) {
+      log.log(Level.WARNING, "MarkstreamView.findStep failed", ex);
+      return 0;
+    }
+  }
+
+  /**
+   * Unwraps every highlight and restores the plain DOM. Details blocks a search
+   * opened stay open on purpose - the user found something in them and may want
+   * to read around it - and the page re-closes stale ones on the next turn.
+   */
+  public void clearFind() {
+    if (ready) {
+      try {
+        engine.executeScript("msFindClear();");
+      } catch (RuntimeException ex) {
+        log.log(Level.WARNING, "MarkstreamView.clearFind failed", ex);
+      }
+    }
+    resetFindState();
+  }
+
+  /** Opens the bar and gives it focus, ready for the next search. */
+  private void showFindBar() {
+    findBar.setVisible(true);
+    findBar.setManaged(true);
+    fldFind.requestFocus();
+    fldFind.selectAll();
+  }
+
+  private void hideFindBar() {
+    findBar.setVisible(false);
+    findBar.setManaged(false);
+    clearFind();
+  }
+
+  private void buildFindBar() {
+    findBar.getStyleClass().add("find-bar");
+    findBar.setSpacing(4);
+    findBar.setAlignment(Pos.CENTER_LEFT);
+    findBar.setPadding(new Insets(4, 8, 4, 8));
+
+    fldFind.setPromptText("Find");
+    fldFind.setPrefColumnCount(16);
+    fldFind.setOnAction(e -> doFind());
+    fldFind.setOnKeyPressed(e -> {
+      switch (e.getCode()) {
+        case ESCAPE -> { hideFindBar(); e.consume(); }
+        case UP -> { doStep(-1); e.consume(); }
+        case DOWN -> { doStep(1); e.consume(); }
+        default -> { }
+      }
+    });
+
+    Button btnPrev = new Button("\u25B2");
+    btnPrev.setOnAction(e -> doStep(-1));
+    Button btnNext = new Button("\u25BC");
+    btnNext.setOnAction(e -> doStep(1));
+    Button btnClose = new Button("\u2715");
+    btnClose.setOnAction(e -> hideFindBar());
+
+    lblFindCount.setMinWidth(72);
+
+    findBar.getChildren().addAll(lblFindCount, btnPrev, btnNext, fldFind, btnClose);
+    findBar.setVisible(false);
+    findBar.setManaged(false);
+  }
+
+  private void doFind() {
+    find(fldFind.getText());
+  }
+
+  private void doStep(int direction) {
+    findStep(direction);
+  }
+
+  private void updateFindLabel() {
+    if (!findActive) {
+      lblFindCount.setText("");
+    } else if (findCount == 0) {
+      lblFindCount.setText("no matches");
+    } else {
+      lblFindCount.setText(findCurrent + " / " + findCount);
+    }
+  }
+
+  private void resetFindState() {
+    findActive = false;
+    findCount = 0;
+    findCurrent = 0;
+    updateFindLabel();
   }
 
   /**

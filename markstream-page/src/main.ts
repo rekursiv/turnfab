@@ -26,6 +26,9 @@ declare global {
     msSetTheme: (theme: string) => void
     msBeginTurn: (turn?: number) => void
     msLoadHistory: (text: string, nextTurn: number) => void
+    msFind: (query: string) => number
+    msFindStep: (direction: number) => number
+    msFindClear: () => void
   }
 }
 
@@ -281,6 +284,146 @@ const app = createApp({
       // Plain markdown without session metadata: treat it as history so details
       // in old transcript text do not pop open on load.
       window.msLoadHistory(text, Number.MAX_SAFE_INTEGER)
+    }
+
+    // --- find in page (Ctrl+F) ---------------------------------------------
+    //
+    // Three window functions, driven from the Java side through executeScript:
+    //   msFind(query)      -> highlight every match, return the total
+    //   msFindStep(dir)    -> move to prev/next match, return 1-based position
+    //   msFindClear()      -> unwrap every highlight, restore the plain DOM
+    //
+    // The rules that keep this safe:
+    // - Matches are wrapped in <mark> around whole text nodes only, and
+    //   clearing is the exact inverse (replace back, then normalize), so the
+    //   Vue-managed DOM returns to the shape Vue made. The Java side only
+    //   calls msFind while no stream is in flight, and clears before the next
+    //   one starts, so no highlight ever survives into a re-render.
+    // - The walker descends into shadow roots, which plain TreeWalker queries
+    //   never reach (same reason the link hook reads composedPath).
+    // - A match inside a closed <details> is found but not visible, so the
+    //   block is opened before scrolling - tagged user-managed up front, the
+    //   same mark a manual click earns, so the details observer skips it
+    //   instead of slamming it shut.
+
+    let findMarks: HTMLElement[] = []
+    let findIndex = -1
+
+    function collectTextNodes(root: Node, out: Text[]) {
+      if (root instanceof Text) {
+        out.push(root)
+        return
+      }
+      if (root instanceof Element && root.shadowRoot) {
+        collectTextNodes(root.shadowRoot, out)
+      }
+      root.childNodes.forEach(child => collectTextNodes(child, out))
+    }
+
+    function highlightMatches(query: string): HTMLElement[] {
+      const marks: HTMLElement[] = []
+      const q = query.toLowerCase()
+      const app = document.getElementById('app')
+      if (!app) return marks
+      const textNodes: Text[] = []
+      collectTextNodes(app, textNodes)
+      for (const tn of textNodes) {
+        const parent = tn.parentElement
+        if (!parent || parent.tagName === 'SCRIPT' || parent.tagName === 'STYLE') continue
+        let node: Text | null = tn
+        let idx = node.data.toLowerCase().indexOf(q)
+        while (node && idx >= 0) {
+          const before = node.data.slice(0, idx)
+          const matchText = node.data.slice(idx, idx + query.length)
+          const after = node.data.slice(idx + query.length)
+          const mark = document.createElement('mark')
+          mark.className = 'ms-find'
+          mark.textContent = matchText
+          parent.replaceChild(mark, node)
+          if (before) parent.insertBefore(document.createTextNode(before), mark)
+          if (after) {
+            node = document.createTextNode(after)
+            parent.insertBefore(node, mark.nextSibling)
+            idx = node.data.toLowerCase().indexOf(q)
+          } else {
+            node = null
+          }
+          marks.push(mark)
+        }
+      }
+      return marks
+    }
+
+    function openForFind(d: HTMLDetailsElement) {
+      // The user-managed tag a manual click earns via onDetailsToggle, applied
+      // before the open so applyDetails skips the block instead of closing it
+      // again (the observer runs as a microtask, ahead of the toggle event).
+      if (!d.dataset.userManaged) {
+        d.dataset.userManaged = '1'
+        d.dataset.userTurn = String(currentTurn)
+      }
+      d.open = true
+    }
+
+    function openAncestorDetails(el: Element) {
+      let node: Node | null = el.parentNode
+      while (node) {
+        const host = node instanceof ShadowRoot ? node.host : null
+        const candidate = host ?? (node instanceof Element ? node : null)
+        if (candidate && candidate.tagName === 'DETAILS'
+            && !(candidate as HTMLDetailsElement).open) {
+          openForFind(candidate as HTMLDetailsElement)
+        }
+        node = host ? host.parentNode : node.parentNode
+      }
+    }
+
+    function revealCurrentFindMark() {
+      for (let i = 0; i < findMarks.length; i++) {
+        findMarks[i].classList.toggle('ms-find-current', i === findIndex)
+      }
+      const mark = findMarks[findIndex]
+      if (!mark) return
+      openAncestorDetails(mark)
+      mark.scrollIntoView({ block: 'center' })
+    }
+
+    window.msFind = (query: string) => {
+      window.msFindClear()
+      const q = (query ?? '').trim()
+      if (q === '') return 0
+      findMarks = highlightMatches(q)
+      if (findMarks.length === 0) return 0
+      findIndex = 0
+      revealCurrentFindMark()
+      return findMarks.length
+    }
+
+    window.msFindStep = (direction: number) => {
+      // Marks can only disappear under a re-render, which cannot happen while
+      // the Java side keeps find out of streaming; the filter is a belt.
+      findMarks = findMarks.filter(m => m.isConnected !== false)
+      if (findMarks.length === 0) {
+        findIndex = -1
+        return 0
+      }
+      const step = direction >= 0 ? 1 : -1
+      findIndex = findIndex < 0
+        ? 0
+        : (findIndex + step + findMarks.length) % findMarks.length
+      revealCurrentFindMark()
+      return findIndex + 1
+    }
+
+    window.msFindClear = () => {
+      for (const mark of findMarks) {
+        const parent = mark.parentNode
+        if (!parent) continue
+        parent.replaceChild(document.createTextNode(mark.textContent ?? ''), mark)
+        parent.normalize()
+      }
+      findMarks = []
+      findIndex = -1
     }
 
     onMounted(() => {
