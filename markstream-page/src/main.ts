@@ -392,6 +392,10 @@ const app = createApp({
       window.msFindClear()
       const q = (query ?? '').trim()
       if (q === '') return 0
+      // Stop the sticky-bottom follow for as long as the search is up, or every
+      // scroll-to-match would be undone by the next scheduled scroll-to-bottom.
+      // Set after msFindClear (which re-pins) so the order stays right.
+      stick.bottomPinned.value = false
       findMarks = highlightMatches(q)
       if (findMarks.length === 0) return 0
       findIndex = 0
@@ -416,6 +420,10 @@ const app = createApp({
     }
 
     window.msFindClear = () => {
+      // Resume the follow-the-bottom behaviour: the search is over, whether the
+      // bar was closed or a stream started (the Java side clears on first append).
+      // No jump to the bottom - the pin only governs what future content does.
+      stick.bottomPinned.value = true
       for (const mark of findMarks) {
         const parent = mark.parentNode
         if (!parent) continue
