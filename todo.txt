@@ -1,4 +1,5 @@
 
+search in history (maybe in chat too?)
 
 replace QwenMode:
   reproduce with settings saved in ModelConfig
