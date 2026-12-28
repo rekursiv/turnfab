@@ -1,9 +1,14 @@
 
-search in history (maybe in chat too?)
+
+===
 
 replace QwenMode:
   reproduce with settings saved in ModelConfig
   list of named configs (modes?) with different params (replace thinking checkbox with name selector)
+
+When using NemoChonkNano with thinking off, empty thinking msgs are saved in mem
+  suppressed output on line 191 of TokenJockey, but this doesn't keep it out of memory
+  maybe line 118, .returnThinking(true) should be false when thinking off??
 
 === Sessions ===
 
