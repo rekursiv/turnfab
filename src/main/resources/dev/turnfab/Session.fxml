@@ -10,10 +10,12 @@
          <children>
             <TableView fx:id="tbvSessions" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
               <columns>
-                <TableColumn fx:id="tbcSessionName" maxWidth="250.0" minWidth="150.0" prefWidth="200.0" text="Name" />
-                <TableColumn fx:id="tbcTurns" maxWidth="50.0" minWidth="50.0" prefWidth="50.0" text="Turns" />
-                  <TableColumn fx:id="tbcTokens" maxWidth="50.0" minWidth="50.0" prefWidth="50.0" text="Tokens" />
-                  <TableColumn fx:id="tbcUserPrompt" minWidth="300.0" prefWidth="500.0" text="Opening User Prompt" />
+                <TableColumn fx:id="tbcSessionName" maxWidth="200.0" minWidth="120.0" prefWidth="160.0" text="Name" />
+                <TableColumn fx:id="tbcTurns" maxWidth="40.0" minWidth="40.0" prefWidth="40.0" text="Turns" />
+                  <TableColumn fx:id="tbcTokens" maxWidth="70.0" minWidth="50.0" prefWidth="60.0" text="Tokens" />
+                  <TableColumn fx:id="tbcMcpServers" maxWidth="120.0" minWidth="80.0" prefWidth="100.0" text="MCP Servers" />
+                  <TableColumn fx:id="tbcToolContext" maxWidth="120.0" minWidth="80.0" prefWidth="100.0" text="Tool Context" />
+                  <TableColumn fx:id="tbcUserPrompt" maxWidth="2000.0" minWidth="200.0" prefWidth="600.0" text="Opening User Prompt" />
               </columns>
             </TableView>
             <HBox>

@@ -39,6 +39,8 @@ public class SessionController {
 	@FXML private TableColumn<SessionData, String> tbcSessionName;
 	@FXML private TableColumn<SessionData, Integer> tbcTurns;
 	@FXML private TableColumn<SessionData, Integer> tbcTokens;
+	@FXML private TableColumn<SessionData, String> tbcMcpServers;
+	@FXML private TableColumn<SessionData, String> tbcToolContext;
 	@FXML private TableColumn<SessionData, String> tbcUserPrompt;
 
 	@FXML private TextArea txaSystemPrompt;
@@ -61,6 +63,8 @@ public class SessionController {
 		tbcSessionName.setCellValueFactory(f -> new SimpleStringProperty(f.getValue().getName()));
 		tbcTurns.setCellValueFactory(f -> new SimpleIntegerProperty(f.getValue().getTurns()).asObject());
 		tbcTokens.setCellValueFactory(f -> new SimpleIntegerProperty(f.getValue().getTokens()).asObject());
+		tbcMcpServers.setCellValueFactory(f -> new SimpleStringProperty(list2csv(f.getValue().getSetupConfig().mcpServers)));
+		tbcToolContext.setCellValueFactory(f -> new SimpleStringProperty(list2csv(f.getValue().getSetupConfig().toolContext)));
 		tbcUserPrompt.setCellValueFactory(f -> new SimpleStringProperty(f.getValue().getUserPrompt()));
 
 		tbvSessions.getSelectionModel().selectedItemProperty().addListener(
