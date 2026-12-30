@@ -5,8 +5,8 @@ jackson = "2.17.0"
 fx-guice = "8.0.0"
 controlsfx = "11.2.5"
 
-langchain4j = "1.25.0"
-langchain4j-mcp = "1.25.0-beta35"
+langchain4j = "1.26.0"
+langchain4j-mcp = "1.26.0-beta36"
 
 
 [libraries]

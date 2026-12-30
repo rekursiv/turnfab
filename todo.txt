@@ -12,8 +12,6 @@ When using NemoChonkNano with thinking off, empty thinking msgs are saved in mem
 
 === Sessions ===
 
-add 2 columns: MCP servers and tool context
-
 "unsaved session" indicator: * in tab?
 
 optional files in session dir: html file, json file with "evicted" msgs from journal

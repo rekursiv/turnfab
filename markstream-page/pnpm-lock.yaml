@@ -167,11 +167,11 @@ importers:
   .:
     dependencies:
       katex:
-        specifier: ^0.19.2
-        version: 0.19.2
+        specifier: ^0.19.5
+        version: 0.19.5
       markstream-vue:
-        specifier: ^2.0.42
-        version: 2.0.42(katex@0.19.2)(vue@3.5.48)
+        specifier: ^2.0.44
+        version: 2.0.44(katex@0.19.5)(vue@3.5.48)
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^6.1.2
@@ -394,8 +394,8 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  katex@0.19.2:
-    resolution: {integrity: sha512-4r4PIvWU9ocypqm5oshBhZlpaXLcZe0Xij7w8bdryFC0XPpa2iBt6RrojtnrcpeWMQeMKTjscLRzsMnj6LMl3g==}
+  katex@0.19.5:
+    resolution: {integrity: sha512-S25t9vxEtuKec76SkvZRZCef14ft4/fhIqG9ony76PqBg3abLCl48uI0IhljR3kR0MgJ17WiulJ4mOlLha+yBw==}
     hasBin: true
 
   lightningcss-android-arm64@1.33.0:
@@ -472,8 +472,8 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  linkify-it@6.1.2:
-    resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
+  linkify-it@6.1.3:
+    resolution: {integrity: sha512-yHcxDqYLKH1zUtGzqWti7aIGCwT5urnngD8wAiVsy8MV/xNobpxs9hHORUta9rG8+H9XZzszA8hs9rOlGNGeCA==}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -481,8 +481,8 @@ packages:
   markdown-it-container@4.0.0:
     resolution: {integrity: sha512-HaNccxUH0l7BNGYbFbjmGpf5aLHAMTinqRZQAEQbMr2cdD3z91Q6kIo1oUn1CQndkT03jat6ckrdRYuwwqLlQw==}
 
-  markdown-it-footnote@4.1.0:
-    resolution: {integrity: sha512-k8Te+gc5NZgjTJvJQ9P26gGNaGD3YBmFdfJPdvvgLW5S4yoBAOH2FkLUzXkZQRLYi+5A+NnR2fCrv0w4Ozl4kQ==}
+  markdown-it-footnote@4.2.0:
+    resolution: {integrity: sha512-2Tc0V5GZH8zee/jbSBDYVhGpaLzpU2YEjA6+FnRRV4uSmTphiJxRB7WyTPPqIpSqCVVA52/3XsBx2S7ZdPfEqQ==}
 
   markdown-it-ins@4.0.0:
     resolution: {integrity: sha512-sWbjK2DprrkINE4oYDhHdCijGT+MIDhEupjSHLXe5UXeVr5qmVxs/nTUVtgi0Oh/qtF+QKV0tNWDhQBEPxiMew==}
@@ -500,11 +500,11 @@ packages:
     resolution: {integrity: sha512-8QVim/mINOfv8eE6OT97aM7WYyo+G2P/hAr0tujwEGnAYztG6cJQ0X5B6PqtnjsXjRqDxtQWjWdvrn1DPbgGAw==}
     engines: {node: '>=20.19'}
 
-  markstream-core@2.0.42:
-    resolution: {integrity: sha512-G7IYxnZdbbkbo6SjDdk+iCmNa7bfPw3m4OJtB+vDYsOUx+/b4BpLWU4SSn9mDVwinRLIDNOMmsSuQ9OcmKqWbg==}
+  markstream-core@2.0.44:
+    resolution: {integrity: sha512-IM0BBlSQpuPQ8sw5sJX0vuplAHlCopqPjAQ0ltKi3gOt2oNNURZsu82E83A0IHGs6zhhYq1yaDQr65VBeaQQ3g==}
 
-  markstream-vue@2.0.42:
-    resolution: {integrity: sha512-h3EBzFYoKOo/Z2iF4bqEo7z2yy09fWIYMxQfcqpU7qYZirtHdAusOR0T7KNu4qdDW0MVscjAQ8VHb800C2gkZQ==}
+  markstream-vue@2.0.44:
+    resolution: {integrity: sha512-gwE0N4vW46+kDdI9k0wzNzQdci+STj1TQ/aETd6LjqS/0sTZytmrqP3NcITDYQ6a/hkUILLwQZ30YzKXQ591hQ==}
     peerDependencies:
       '@antv/infographic': ^0.2.3
       '@d2lang/d2': '>=0.1.33'
@@ -565,8 +565,8 @@ packages:
     resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
     engines: {node: '>=6.0.0'}
 
-  stream-markdown-parser@1.2.40:
-    resolution: {integrity: sha512-vfLVJ4ZBTryJ3h9HxIyMcAusEv7aLfzPQIazDhb++z9G+uu29aGgOQUr61Mf6nfR6USqknfLf0/fyjT8q30bQQ==}
+  stream-markdown-parser@1.2.42:
+    resolution: {integrity: sha512-aXWHZZSA6X6mN7j0Q4X88B6Wg8+dOnAk7rOSmMosQey7oGgSnTmTSG1DBe3sK8R5u8BQp3f2+uL6pEAXHXANaQ==}
 
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
@@ -789,7 +789,7 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  katex@0.19.2:
+  katex@0.19.5:
     dependencies:
       commander: 15.1.0
 
@@ -842,7 +842,7 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  linkify-it@6.1.2:
+  linkify-it@6.1.3:
     dependencies:
       uc.micro: 3.0.0
 
@@ -852,7 +852,7 @@ snapshots:
 
   markdown-it-container@4.0.0: {}
 
-  markdown-it-footnote@4.1.0: {}
+  markdown-it-footnote@4.2.0: {}
 
   markdown-it-ins@4.0.0: {}
 
@@ -865,21 +865,21 @@ snapshots:
   markdown-it-ts@1.1.8:
     dependencies:
       entities: 8.1.0
-      linkify-it: 6.1.2
+      linkify-it: 6.1.3
       mdurl: 2.1.0
       punycode.js: 2.3.1
 
-  markstream-core@2.0.42: {}
+  markstream-core@2.0.44: {}
 
-  markstream-vue@2.0.42(katex@0.19.2)(vue@3.5.48):
+  markstream-vue@2.0.44(katex@0.19.5)(vue@3.5.48):
     dependencies:
       '@chenglou/pretext': 1.0.0
       '@floating-ui/dom': 1.8.1
-      markstream-core: 2.0.42
-      stream-markdown-parser: 1.2.40
+      markstream-core: 2.0.44
+      stream-markdown-parser: 1.2.42
       vue: 3.5.48
     optionalDependencies:
-      katex: 0.19.2
+      katex: 0.19.5
 
   mdurl@2.1.0: {}
 
@@ -924,10 +924,10 @@ snapshots:
 
   source-map-js@1.3.0: {}
 
-  stream-markdown-parser@1.2.40:
+  stream-markdown-parser@1.2.42:
     dependencies:
       markdown-it-container: 4.0.0
-      markdown-it-footnote: 4.1.0
+      markdown-it-footnote: 4.2.0
       markdown-it-ins: 4.0.0
       markdown-it-mark: 4.0.0
       markdown-it-sup: 2.0.0
